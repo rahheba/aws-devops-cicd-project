@@ -64,25 +64,6 @@ jobs:
       id-token: write
 
     steps:
-      - name: Debug OIDC claims
-        shell: bash
-        run: |
-          TOKEN=$(curl -fsS \
-            -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
-            | jq -er '.value')
-
-          echo "::add-mask::$TOKEN"
-
-          OIDC_TOKEN="$TOKEN" python3 - <<'PY'
-          import os, json, base64
-          payload = os.environ["OIDC_TOKEN"].split(".")[1]
-          payload += "=" * (-len(payload) % 4)
-          claims = json.loads(base64.urlsafe_b64decode(payload))
-          for key in ["iss", "aud", "sub", "repository", "ref"]:
-              print(f"{key}: {claims.get(key)}")
-          PY
-
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6
         with:
@@ -100,7 +81,11 @@ jobs:
               ("docker pull " + $image),
               "docker rm -f devops-container 2>/dev/null || true",
               ("docker run -d --restart unless-stopped --name devops-container -p 5000:5000 " + $image),
-              "curl --fail --retry 10 --retry-delay 3 --retry-connrefused http://localhost:5000/health",
+              "for attempt in $(seq 1 10); do",
+              "  curl -fsS --max-time 3 http://127.0.0.1:5000/health && break",
+              "  if [ \"$attempt\" -eq 10 ]; then echo Health check failed >&2; exit 1; fi",
+              "  sleep 2",
+              "done",
               "docker ps"
             ]
           }')
