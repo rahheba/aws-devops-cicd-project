@@ -7,7 +7,7 @@ def home():
     return """
     <h1>Cloud & DevOps Project</h1>
     <h2>Automated CI/CD Pipeline</h2>
-    <p>Application Version: 1.0</p>
+    <p>Application Version: 2.0</p>
     <p>Deployment Status: Successful</p>
     """
 
